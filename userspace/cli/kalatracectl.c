@@ -201,7 +201,7 @@ static int list_alerts(char const *const db_path, size_t limit)
         printf(GRAY "------------------------------------------------------" RESET "\n");
     }
 
-    if (out_count != 0 && fflush(stdout) != 0) {
+    if (out_count != 0 && (fflush(stdout) != 0 || ferror(stdout))) {
         fprintf(stderr, "Failed to flush stdout\n");
         int close_rc = storage_close(storage);
         if (close_rc != SQLITE_OK) {
