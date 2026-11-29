@@ -196,7 +196,7 @@ static int list_alerts(char const *const db_path, size_t limit)
         }
         printf("%s\n", alerts[i].rule_id);
         printf("Timestamp: %" PRIu64 "\n", alerts[i].timestamp_ns);
-        printf("PID: %d | Process: %s -> %s\n", alerts[i].pid, alerts[i].parent_comm, alerts[i].comm);
+        printf("PID: %" PRIu32 " | Process: %s -> %s\n", alerts[i].pid, alerts[i].parent_comm, alerts[i].comm);
         printf("%s\n", alerts[i].message);
         printf(GRAY "------------------------------------------------------" RESET "\n");
     }
