@@ -25,8 +25,11 @@ enum kalatrace_match_result kalatrace_match_exec_shell_by_server(struct kalatrac
 		"nginx", "apache2", "httpd", "php-fpm", "gunicorn", NULL
 	};
 
-	if (!event)
+	if (!event){
+		fprintf(stderr, "Invalid event pointer in kalatrace_match_exec_shell_by_server\n");
+		fflush(stderr);
 		return KALATRACE_MATCH_ERROR;
+	}
 
 	if (event->type != KALATRACE_EVENT_EXEC)
 		return KALATRACE_MATCH_NO_MATCH;

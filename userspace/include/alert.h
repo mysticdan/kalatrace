@@ -28,6 +28,21 @@ struct kalatrace_alert {
 	char exe_path[256];
 };
 
+struct kalatrace_alert_result {
+	int64_t id;
+
+	uint64_t timestamp_ns;
+
+	char rule_id[KALATRACE_RULE_ID_LEN];
+	char severity[KALATRACE_SEVERITY_LEN];
+	char message[KALATRACE_ALERT_MSG_LEN];
+
+	uint32_t pid;
+
+	char comm[16];
+	char parent_comm[16];
+};
+
 int kalatrace_create_alert_from_event(struct kalatrace_event *event, struct kalatrace_alert *alert);
 
 #endif

@@ -154,6 +154,7 @@ int kalatrace_parse_file_to_event(const char *path, struct kalatrace_event *even
     if (read_size == 0 || read_error || too_long || close_error == EOF ||
         memchr(buffer, '\0', read_size) != NULL) {
         fprintf(stderr, "failed to read complete JSON input from %s\n", path);
+        fflush(stderr);
         return -1;
     }
     buffer[read_size] = '\0';
@@ -162,12 +163,15 @@ int kalatrace_parse_file_to_event(const char *path, struct kalatrace_event *even
     json = cJSON_ParseWithLengthOpts(buffer, read_size + 1, NULL, 1);
     if (!json) {
         fprintf(stderr, "failed to parse JSON from %s\n", path);
+        fflush(stderr);
         return -1;
     }
 
     result = parse_json_to_event(json, event);
-    if (result != 0)
+    if (result != 0) {
         fprintf(stderr, "failed to parse event from JSON in %s\n", path);
+        fflush(stderr);
+    }
     cJSON_Delete(json);
     return result;
 }

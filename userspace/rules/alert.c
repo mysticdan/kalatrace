@@ -6,9 +6,12 @@
 
 int kalatrace_create_alert_from_event(struct kalatrace_event *event, struct kalatrace_alert *alert)
 {
-    if (!event || !alert)
+    if (!event || !alert) {
+        fprintf(stderr, "Invalid event or alert pointer in kalatrace_create_alert_from_event\n");
+        fflush(stderr);
         return -1;
-
+    }
+    
     memset(alert, 0, sizeof(*alert));
     
     alert->timestamp_ns = event->timestamp_ns;

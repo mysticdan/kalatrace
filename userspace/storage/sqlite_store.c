@@ -3,6 +3,8 @@
 int storage_count_alerts(struct kalatrace_storage *storage, uint64_t *out_count)
 {
     if (storage == NULL || storage->db == NULL || storage->unusable || out_count == NULL) {
+        fprintf(stderr, "Invalid arguments to storage_count_alerts\n");
+        fflush(stderr);
         return SQLITE_MISUSE;
     }
 
@@ -10,12 +12,19 @@ int storage_count_alerts(struct kalatrace_storage *storage, uint64_t *out_count)
     sqlite3_stmt *stmt;
     int rc = sqlite3_prepare_v2(storage->db, sql, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to prepare statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        fflush(stderr);
         return rc;
     }
 
     rc = sqlite3_step(stmt);
     if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
+        fprintf(stderr, "Failed to step statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        int final_rc = sqlite3_finalize(stmt);
+        if (final_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to finalize statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+        }
+        fflush(stderr);
         return rc;
     }
 
@@ -23,6 +32,8 @@ int storage_count_alerts(struct kalatrace_storage *storage, uint64_t *out_count)
 
     rc = sqlite3_finalize(stmt);
     if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to finalize statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        fflush(stderr);
         return rc;
     }
 
@@ -34,6 +45,8 @@ int storage_count_alerts(struct kalatrace_storage *storage, uint64_t *out_count)
 int storage_count_alerts_by_severity(struct kalatrace_storage *storage, const char *severity, uint64_t *out_count)
 {
     if (storage == NULL || storage->db == NULL || storage->unusable || severity == NULL || out_count == NULL) {
+        fprintf(stderr, "Invalid arguments to storage_count_alerts_by_severity\n");
+        fflush(stderr);
         return SQLITE_MISUSE;
     }
 
@@ -41,18 +54,29 @@ int storage_count_alerts_by_severity(struct kalatrace_storage *storage, const ch
     sqlite3_stmt *stmt;
     int rc = sqlite3_prepare_v2(storage->db, sql, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to prepare statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        fflush(stderr);
         return rc;
     }
 
     rc = sqlite3_bind_text(stmt, 1, severity, -1, SQLITE_STATIC);
     if (rc != SQLITE_OK) {
-        sqlite3_finalize(stmt);
+        fprintf(stderr, "Failed to bind severity: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        int final_rc = sqlite3_finalize(stmt);
+        if (final_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to finalize statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+        }
+        fflush(stderr);
         return rc;
     }
 
     rc = sqlite3_step(stmt);
     if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
+        int final_rc = sqlite3_finalize(stmt);
+        if (final_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to finalize statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+        }
+        fflush(stderr);
         return rc;
     }
 
@@ -60,6 +84,8 @@ int storage_count_alerts_by_severity(struct kalatrace_storage *storage, const ch
 
     rc = sqlite3_finalize(stmt);
     if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to finalize statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        fflush(stderr);
         return rc;
     }
 
@@ -71,11 +97,15 @@ int storage_count_alerts_by_severity(struct kalatrace_storage *storage, const ch
 int storage_insert_alert(struct kalatrace_storage *storage, struct kalatrace_alert **alerts, const int count_alerts)
 {
     if (storage == NULL || storage->db == NULL || storage->unusable || alerts == NULL || count_alerts <= 0) {
+        fprintf(stderr, "Invalid arguments to storage_insert_alert\n");
+        fflush(stderr);
         return SQLITE_MISUSE;
     }
 
     for (int i = 0; i < count_alerts; i++) {
         if (alerts[i] == NULL) {
+            fprintf(stderr, "Alert at index %d is NULL\n", i);
+            fflush(stderr);
             return SQLITE_MISUSE;
         }
     }
@@ -87,12 +117,19 @@ int storage_insert_alert(struct kalatrace_storage *storage, struct kalatrace_ale
     sqlite3_stmt *stmt;
     int rc = sqlite3_prepare_v2(storage->db, sql, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to prepare statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        fflush(stderr);
         return rc;
     }
 
     rc = non_row_exec_sql(storage->db, "BEGIN IMMEDIATE;");
     if (rc != SQLITE_OK) {
-        sqlite3_finalize(stmt);
+        fprintf(stderr, "Failed to begin transaction: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        int final_rc = sqlite3_finalize(stmt);
+        if (final_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to finalize statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+        }
+        fflush(stderr);
         return rc;
     }
 
@@ -232,5 +269,130 @@ rollback:
             fprintf(stderr, "Storage remains unusable: close failed (rc=%d)\n", close_rc);
         }
     }
+    fflush(stderr);
     return rc;
+}
+
+static int alerts_append(struct kalatrace_alert_result **alerts, size_t *count, size_t *capacity, struct kalatrace_alert_result *new_alert) {
+    if (alerts == NULL || count == NULL || capacity == NULL || new_alert == NULL) {
+        fprintf(stderr, "Invalid arguments to alerts_append\n");
+        fflush(stderr);
+        return -1;
+    }
+
+    if (*count < 0 || *capacity < 0) {
+        fprintf(stderr, "Count or capacity is negative in alerts_append\n");
+        fflush(stderr);
+        return -1;
+    }
+
+    if (*count > *capacity) {
+        fprintf(stderr, "Count exceeds capacity in alerts_append\n");
+        fflush(stderr);
+        return -1;
+    }
+    
+    if (*count == *capacity) {
+        size_t new_capacity = (*capacity == 0) ? 4 : (*capacity * 2);
+        struct kalatrace_alert_result *tmp = realloc(*alerts, new_capacity * sizeof(struct kalatrace_alert_result));
+        if (tmp == NULL) {
+            fprintf(stderr, "Failed to allocate memory for alerts array (new_capacity=%zu)\n", new_capacity);
+            fflush(stderr);
+            return -1;
+        }
+        *alerts = tmp;
+        *capacity = new_capacity;
+    }
+
+    (*alerts)[*count] = *new_alert;
+    (*count)++;
+    return 0;
+}
+
+int storage_list_alerts(struct kalatrace_storage *storage, struct kalatrace_alert_result **alerts, const size_t max_alerts, size_t *out_count)
+{
+    if (storage == NULL || storage->db == NULL || storage->unusable || alerts == NULL || max_alerts <= 0 || max_alerts > 1000 || out_count == NULL) {
+        fprintf(stderr, "Invalid arguments to storage_list_alerts\n");
+        fflush(stderr);
+        return SQLITE_MISUSE;
+    }
+
+    const char *sql = "SELECT id, timestamp_ns, rule_id, severity, message, pid, comm, parent_comm FROM alerts ORDER BY id DESC LIMIT ?;";
+    sqlite3_stmt *stmt;
+    int rc = sqlite3_prepare_v2(storage->db, sql, -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to prepare statement: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        fflush(stderr);
+        return rc;
+    }
+
+    rc = sqlite3_bind_int(stmt, 1, (int)max_alerts);
+    if (rc != SQLITE_OK) {
+        int final_rc = sqlite3_finalize(stmt);
+        if (final_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to finalize statement after binding failure: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+        }
+        fflush(stderr);
+        return rc;
+    }
+
+    struct kalatrace_alert_result *alert_array = calloc(1, sizeof(struct kalatrace_alert_result));
+    if (alert_array == NULL) {
+        fprintf(stderr, "Failed to allocate memory for alert array\n");
+        int final_rc = sqlite3_finalize(stmt);
+        if (final_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to finalize statement after allocation failure: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+        }
+        fflush(stderr);
+        return -1;
+    }
+
+    size_t count = 0;
+    size_t capacity = 0;
+
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW && count < max_alerts) {
+        struct kalatrace_alert_result alert;
+        alert.id = (int64_t)sqlite3_column_int64(stmt, 0);
+        alert.timestamp_ns = (uint64_t)sqlite3_column_int64(stmt, 1);
+        snprintf(alert.rule_id, KALATRACE_RULE_ID_LEN, "%s", (const char *)sqlite3_column_text(stmt, 2));
+        snprintf(alert.severity, KALATRACE_SEVERITY_LEN, "%s", (const char *)sqlite3_column_text(stmt, 3));
+        snprintf(alert.message, KALATRACE_ALERT_MSG_LEN, "%s", (const char *)sqlite3_column_text(stmt, 4));
+        alert.pid = (uint32_t)sqlite3_column_int(stmt, 5);
+        snprintf(alert.comm, sizeof(alert.comm), "%s", (const char *)sqlite3_column_text(stmt, 6));
+        snprintf(alert.parent_comm, sizeof(alert.parent_comm), "%s", (const char *)sqlite3_column_text(stmt, 7));
+
+        if (alerts_append(&alert_array, &count, &capacity, &alert) != 0) {
+            fprintf(stderr, "Failed to append alert to array\n");
+            int final_rc = sqlite3_finalize(stmt);
+            if (final_rc != SQLITE_OK) {
+                fprintf(stderr, "Failed to finalize statement after appending failure: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+            }
+            fflush(stderr);
+            free(alert_array);
+            return -1;
+        }
+    }
+
+    if (rc != SQLITE_DONE) {
+        fprintf(stderr, "Error while fetching alerts: %s (rc=%d)\n", sqlite3_errstr(rc), rc);
+        int final_rc = sqlite3_finalize(stmt);
+        if (final_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to finalize statement after fetching failure: %s (rc=%d)\n", sqlite3_errmsg(storage->db), final_rc);
+        }
+        fflush(stderr);
+        free(alert_array);
+        return SQLITE_ERROR;
+    }
+
+    rc = sqlite3_finalize(stmt);
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to finalize statement after successful fetching: %s (rc=%d)\n", sqlite3_errmsg(storage->db), rc);
+        fflush(stderr);
+        free(alert_array);
+        return rc;
+    }
+
+    *out_count = count;
+    *alerts = alert_array;
+    return SQLITE_OK;
 }

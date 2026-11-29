@@ -1,8 +1,11 @@
 #include "storage.h"
 
 int storage_rollback_transaction(struct kalatrace_storage *storage) {
-    if (storage == NULL || storage->db == NULL)
+    if (storage == NULL || storage->db == NULL) {
+        fprintf(stderr, "Invalid storage or database pointer in storage_rollback_transaction\n");
+        fflush(stderr);
         return SQLITE_MISUSE;
+    }
 
     if (sqlite3_get_autocommit(storage->db)) {
         return SQLITE_OK;
@@ -19,6 +22,7 @@ int storage_rollback_transaction(struct kalatrace_storage *storage) {
             fprintf(stderr, "CRITICAL: Transaction is still active (rc=%d)\n", rc);
         }
 
+        fflush(stderr);
         return rc;
     }
 

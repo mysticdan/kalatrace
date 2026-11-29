@@ -56,8 +56,11 @@ int kalatrace_write_alert_jsonl(
     FILE *fp;
     int saved_errno = 0;
 
-    if (!path || !alert)
+    if (!path || !alert) {
+        fprintf(stderr, "Invalid path or alert pointer in kalatrace_write_alert_jsonl\n");
+        fflush(stderr);
         return -1;
+    }
 
     fp = fopen(path, "a");
     if (!fp) {

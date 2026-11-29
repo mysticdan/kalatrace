@@ -66,7 +66,8 @@ SRCS := \
 	storage/sqlite_init.c \
 	storage/sqlite_close.c \
 	storage/sqlite_rollback.c \
-	storage/sqlite_store.c
+	storage/sqlite_store.c \
+	storage/sqlite_open.c
 
 BUILD_ROOT := $(abspath ../build)
 BUILD_DIR := $(BUILD_ROOT)/$(BUILD)
