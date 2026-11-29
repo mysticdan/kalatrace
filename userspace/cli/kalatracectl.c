@@ -203,6 +203,11 @@ static int list_alerts(char const *const db_path, size_t limit)
 
     free(alerts);
 
+    rc = storage_close(storage);
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Failed to close storage\n");
+        fflush(stderr);
+    }
     free(storage);
 
     return 0;

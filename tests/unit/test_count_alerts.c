@@ -1,6 +1,7 @@
+#include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
 #include "storage.h"
-#include <inttypes.h>
-#include <time.h>
 
 static void create_3_alerts(struct kalatrace_storage *storage) {
     const char *sql = 
@@ -83,30 +84,48 @@ static int check_invalid_arguments(struct kalatrace_storage *storage)
 int main()
 {   
     // Create temporary database
-    char *path = malloc(128);
-    if (path == NULL) {
-        fprintf(stderr, "Failed to allocate memory for database path\n");
+    char path[] = "/tmp/test-count-alerts-XXXXXX";
+    int fd = mkstemp(path);
+    if (fd == -1) {
+        perror("mkstemp");
         return 1;
     }
-    srand((unsigned int)time(NULL));
-    snprintf(path, 128, "/tmp/test-count-alerts-%08x.db", (unsigned int)rand());
+    if (close(fd) != 0) {
+        perror("close");
+        unlink(path);
+        return 1;
+    }
 
     // Storage initialization
     struct kalatrace_storage *storage = calloc(1, sizeof(struct kalatrace_storage));
     if (storage == NULL) {
         fprintf(stderr, "Failed to allocate memory for storage\n");
+        fflush(stderr);
+        unlink(path);
         return 1;
     }
     storage->db = NULL;
     int rc = storage_init(storage, path);
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to initialize storage: %s\n", sqlite3_errstr(rc));
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage after initialization failure: %s\n", sqlite3_errstr(close_rc));
+        }
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return rc;
     }
     // Check if the database is empty
     if (check_empty_database(storage) != 0) {
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage after empty database check failure: %s\n", sqlite3_errstr(close_rc));
+        }
+        fflush(stderr);
+        unlink(path);
+        free(storage);
         return 1;
     }
     // Create 3 alerts
@@ -114,6 +133,13 @@ int main()
 
     // Check if there are 3 alerts
     if (check_3_alerts(storage) != 0) {
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage after 3 alerts check failure: %s\n", sqlite3_errstr(close_rc));
+        }
+        fflush(stderr);
+        unlink(path);
+        free(storage);
         return 1;
     }
 
@@ -121,23 +147,28 @@ int main()
     rc = storage_close(storage);
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to close storage: %s\n", sqlite3_errstr(rc));
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return rc;
     }
 
     if (check_close_storage(storage) != 0) {
+        free(storage);
+        unlink(path);
         return 1;
     }
 
     // Check invalid arguments
     if (check_invalid_arguments(storage) != 0) {
+        free(storage);
+        unlink(path);
         return 1;
     }
 
     // Clean up
     free(storage);
-    free(path);
+    unlink(path);
 
     return 0;
 }

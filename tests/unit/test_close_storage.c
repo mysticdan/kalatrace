@@ -1,3 +1,6 @@
+#include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
 #include "storage.h"
 
 int test_null_storage(struct kalatrace_storage *storage)
@@ -76,34 +79,55 @@ int test_busy_connection_close(struct kalatrace_storage *storage)
 
 int main() 
 {
+    // Create temporary database
+    char path[] = "/tmp/test-close-storage-XXXXXX";
+    int fd = mkstemp(path);
+    if (fd == -1) {
+        perror("mkstemp");
+        return 1;
+    }
+    if (close(fd) != 0) {
+        perror("close");
+        unlink(path);
+        return 1;
+    }
+
     // Test 1: Close a NULL storage pointer
     struct kalatrace_storage *storage = NULL;
     if (test_null_storage(storage) != 0) {
+        unlink(path);
         return 1;
     }
     storage = calloc(1, sizeof(struct kalatrace_storage));
     if (storage == NULL) {
         fprintf(stderr, "Failed to allocate memory for storage\n");
+        fflush(stderr);
+        unlink(path);
         return 1;
     }
     storage->db = NULL;
     if (test_null_storage(storage) != 0) {
         free(storage);
         storage = NULL;
+        unlink(path);
         return 1;
     }
 
     // Test 2: Close a valid storage connection
-    int rc = storage_init(storage, "/tmp/test_close_storage.db");
+    int rc = storage_init(storage, path);
     if (rc != SQLITE_OK) {
         printf("test_valid_connection: Failed to initialize storage (rc=%d)\n", rc);
+        fflush(stderr);
         free(storage);
+        unlink(path);
         storage = NULL;
         return rc;
     }
     if (test_valid_connection(storage) != 0) {
+        fflush(stderr);
         free(storage);
         storage = NULL;
+        unlink(path);
         return 1;
     }
 
@@ -111,24 +135,28 @@ int main()
     if (test_double_close(storage) != 0) {
         free(storage);
         storage = NULL;
+        unlink(path);
         return 1;
     }
 
     // Test 4: Close a busy storage connection
-    rc = storage_init(storage, "/tmp/test_close_storage.db");
+    rc = storage_init(storage, path);
     if (rc != SQLITE_OK) {
         printf("test_busy_connection_close: Failed to initialize storage (rc=%d)\n", rc);
         free(storage);
         storage = NULL;
+        unlink(path);
         return rc;
     }
     if (test_busy_connection_close(storage) != 0) {
         free(storage);
         storage = NULL;
+        unlink(path);
         return 1;
     }
 
     free(storage);
+    unlink(path);
     storage = NULL;
 
     return 0;

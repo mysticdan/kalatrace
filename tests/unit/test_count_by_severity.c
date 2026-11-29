@@ -1,6 +1,7 @@
+#include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
 #include "storage.h"
-#include <time.h>
-#include <inttypes.h>
 
 static void create_alerts(struct kalatrace_storage *storage) {
     const char *sql = 
@@ -136,16 +137,23 @@ static int check_invalid_arguments(struct kalatrace_storage *storage)
 int main()
 {   
     // Create temporary database
-    char *path = malloc(128);
-    if (path == NULL) {
-        fprintf(stderr, "Failed to allocate memory for database path\n");
+    char path[] = "/tmp/test-count-alerts-by-severity-XXXXXX";
+    int fd = mkstemp(path);
+    if (fd == -1) {
+        perror("mkstemp");
         return 1;
     }
-    srand((unsigned int)time(NULL));
-    snprintf(path, 128, "/tmp/test-count-alerts-by-severity-%08x.db", (unsigned int)rand());
+    if (close(fd) != 0) {
+        perror("close");
+        unlink(path);
+        return 1;
+    }
+
     struct kalatrace_storage *storage = calloc(1, sizeof(struct kalatrace_storage));
     if (storage == NULL) {
         fprintf(stderr, "Failed to allocate memory for storage\n");
+        fflush(stderr);
+        unlink(path);
         return 1;
     }
     storage->db = NULL;
@@ -154,15 +162,21 @@ int main()
     int rc = storage_init(storage, path);
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to initialize storage: %s\n", sqlite3_errstr(rc));
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return rc;
     }
 
     // Check empty database
     if (check_empty_database(storage) != 0) {
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage\n");
+        }
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return 1;
     }
 
@@ -171,22 +185,37 @@ int main()
 
     // Check count of alerts by severity
     if (check_count_by_severity(storage) != 0) {
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage\n");
+        }
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return 1;
     }
 
     // Check unknown severity
     if (check_unknown_severity(storage) != 0) {
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage\n");
+        }
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return 1;
     }
 
     // Check case sensitivity severity
     if (check_sensitivity_severity(storage) != 0) {
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage\n");
+        }
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return 1;
     }
 
@@ -194,20 +223,21 @@ int main()
     rc = storage_close(storage);
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to close storage: %s\n", sqlite3_errstr(rc));
+        fflush(stderr);
         free(storage);
-        free(path);
+        unlink(path);
         return rc;
     }
 
     // Check invalid arguments
     if (check_invalid_arguments(storage) != 0) {
         free(storage);
-        free(path);
+        unlink(path);
         return 1;
     }
 
     // Clean up
     free(storage);
-    free(path);
+    unlink(path);
     return 0;
 }

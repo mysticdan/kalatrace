@@ -172,7 +172,7 @@ static int check_wrong_arguments(char const *const binary, char *const argv[])
 
 int main()
 {
-    char path[] = "/tmp/test-event-db-XXXXXX";
+    char path[] = "/tmp/test-cli-db-XXXXXX";
     int fd = mkstemp(path);
     if (fd == -1) {
         perror("mkstemp");

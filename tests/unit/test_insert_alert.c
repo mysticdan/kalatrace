@@ -1,6 +1,8 @@
+#include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
 #include "storage.h"
 #include <time.h>
-#include <unistd.h>
 
 static int insert_one_alert(struct kalatrace_storage *storage) 
 {
