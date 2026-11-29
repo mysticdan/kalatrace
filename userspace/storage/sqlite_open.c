@@ -24,48 +24,6 @@ static int open_database_read(const char* database_path, sqlite3 **db)
     return SQLITE_OK;
 }
 
-static int enable_wal(sqlite3 *db)
-{
-    sqlite3_stmt *stmt = NULL;
-
-    const char *sql = "PRAGMA journal_mode=WAL;";
-
-    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
-    if (rc != SQLITE_OK) {
-        fprintf(stderr, "Failed to prepare WAL pragma: %s\n", sqlite3_errmsg(db));
-        fflush(stderr);
-        return rc;
-    }
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        fprintf(stderr, "Failed to set WAL mode: %s\n", sqlite3_errmsg(db));
-        int final_rc = sqlite3_finalize(stmt);
-        if (final_rc != SQLITE_OK) {
-            fprintf(stderr, "Failed to finalize statement after WAL step failure: %s\n", sqlite3_errmsg(db));
-        }
-        fflush(stderr);
-        return rc;
-    }
-
-    const unsigned char *mode = sqlite3_column_text(stmt, 0);
-    if (mode == NULL || strcmp((const char *)mode, "wal") != 0) {
-        fprintf(stderr, "WAL mode not enabled: %s\n", mode != NULL ? (const char *)mode : "(null)");
-        int final_rc = sqlite3_finalize(stmt);
-        if (final_rc != SQLITE_OK) {
-            fprintf(stderr, "Failed to finalize statement after WAL mode check failure: %s\n", sqlite3_errmsg(db));
-        }
-        fflush(stderr);
-        return SQLITE_ERROR;
-    }
-
-    printf("journal_mode: %s.\n", mode);
-
-    rc = sqlite3_finalize(stmt);
-    
-    return rc;
-}
-
 static int configure_database(sqlite3 *db) 
 {   
 
@@ -90,17 +48,10 @@ static int configure_database(sqlite3 *db)
         return rc;
     }
 
-    rc = enable_wal(db);
-    if (rc != SQLITE_OK) {
-        return rc;
-    }
-
     const char *pragmas = 
-        "PRAGMA synchronous=FULL;"
-        "PRAGMA foreign_keys=ON;"
         "PRAGMA locking_mode=NORMAL;"
         "PRAGMA trusted_schema=OFF;"
-        "PRAGMA wal_autocheckpoint=1000;";
+        "PRAGMA query_only=ON;";
 
     rc = non_row_exec_sql(db, pragmas);
     if (rc != SQLITE_OK) {
@@ -132,10 +83,7 @@ int storage_open_read(struct kalatrace_storage *storage, const char *db_path) {
 
     int rc = open_database_read(db_path, &storage->db);
     if (rc != SQLITE_OK) {
-        int close_rc = storage_close(storage);
-        if (close_rc != SQLITE_OK) {
-            fprintf(stderr, "Failed to close storage after open failure\n");
-        }
+        fprintf(stderr, "Failed to open database: %s\n", db_path);
         fflush(stderr);
         return rc;
     }
@@ -147,7 +95,6 @@ int storage_open_read(struct kalatrace_storage *storage, const char *db_path) {
             fprintf(stderr, "Failed to close storage after configuration failure\n");
         }
         fflush(stderr);
-        storage->db = NULL;
         return rc;
     }
 

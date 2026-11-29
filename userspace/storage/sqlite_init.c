@@ -168,10 +168,7 @@ int storage_init(struct kalatrace_storage *storage, const char *db_path) {
 
     int rc = open_database(db_path, &storage->db);
     if (rc != SQLITE_OK) {
-        int close_rc = storage_close(storage);
-        if (close_rc != SQLITE_OK) {
-            fprintf(stderr, "Failed to close storage after open failure\n");
-        }
+        fprintf(stderr, "Failed to open database: %s\n", db_path);
         fflush(stderr);
         return rc;
     }
@@ -183,7 +180,6 @@ int storage_init(struct kalatrace_storage *storage, const char *db_path) {
             fprintf(stderr, "Failed to close storage after configuration failure\n");
         }
         fflush(stderr);
-        storage->db = NULL;
         return rc;
     }
 
@@ -194,7 +190,6 @@ int storage_init(struct kalatrace_storage *storage, const char *db_path) {
             fprintf(stderr, "Failed to close storage after schema creation failure\n");
         }
         fflush(stderr);
-        storage->db = NULL;
         return rc;
     }
 
