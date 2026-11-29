@@ -36,11 +36,13 @@ static int test_binary(char const *const path, char *const argv[], int expected_
 
     if (WIFSIGNALED(status)) {
         fprintf(stderr, "[FAIL] Terminated by signal: %d\n", WTERMSIG(status));
+        fflush(stderr);
         return -1;
     }
 
     if (!WIFEXITED(status)) {
         fprintf(stderr, "[FAIL] Abnormal termination\n");
+        fflush(stderr);
         return -1;
     }
 
@@ -48,6 +50,7 @@ static int test_binary(char const *const path, char *const argv[], int expected_
 
     if (actual_exit != expected_exit) {
         fprintf(stderr, "[FAIL] Expected: %d, actual: %d\n", expected_exit, actual_exit);
+        fflush(stderr);
         return -1;
     }
 
@@ -59,6 +62,8 @@ static int test_binary(char const *const path, char *const argv[], int expected_
 static int insert_25_alerts(struct kalatrace_storage *storage)
 {
     if (storage == NULL || storage->db == NULL || storage->unusable) {
+        fprintf(stderr, "Invalid storage or database pointer in insert_25_alerts\n");
+        fflush(stderr);
         return SQLITE_MISUSE;
     }
 
@@ -70,6 +75,7 @@ static int insert_25_alerts(struct kalatrace_storage *storage)
             for (int j = 0; j < i; j++) {
                 free(alerts[j]);
             }
+            fflush(stderr);
             return SQLITE_NOMEM;
         }
         alerts[i]->timestamp_ns = 1700000000000000000 + i;
@@ -106,6 +112,7 @@ static int insert_25_alerts(struct kalatrace_storage *storage)
         for (int i = 0; i < 25; i++) {
             free(alerts[i]);
         }
+        fflush(stderr);
         return rc;
     }
 
@@ -250,7 +257,7 @@ static int check_invalid_database(char const *const binary, char *const argv[])
 
 int main()
 {
-    char path[] = "/tmp/test-event-db-XXXXXX";
+    char path[] = "/tmp/test-list-alerts-XXXXXX";
     int fd = mkstemp(path);
     if (fd == -1) {
         perror("mkstemp");

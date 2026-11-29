@@ -41,6 +41,7 @@ static int test_event(const char *json_path)
     int rc = kalatrace_parse_file_to_event(json_path, &event);
     if (rc != 0) {
         fprintf(stderr, "Failed to parse event from JSON file: %s\n", json_path);
+        fflush(stderr);
         return rc;
     }
 
@@ -48,6 +49,7 @@ static int test_event(const char *json_path)
 
     if (match_result == KALATRACE_MATCH_ERROR) {
         fprintf(stderr, "Failed to evaluate rules for event: %s\n", json_path);
+        fflush(stderr);
         return match_result;
     }
 
@@ -59,12 +61,14 @@ static int test_event(const char *json_path)
     rc = kalatrace_create_alert_from_event(&event, &alert);
     if (rc != 0) {
         fprintf(stderr, "Failed to create alert from event: %s\n", json_path);
+        fflush(stderr);
         return rc;
     }
 
     rc = kalatrace_write_alert_jsonl("alerts.jsonl", &alert);
     if (rc != 0) {
         fprintf(stderr, "Failed to write alert to JSONL file\n");
+        fflush(stderr);
         return rc;
     }
 
@@ -80,6 +84,7 @@ static int test_event_db(const char *json_path, const char *db_path)
     int rc = kalatrace_parse_file_to_event(json_path, &event);
     if (rc != 0) {
         fprintf(stderr, "Failed to parse event from JSON file: %s\n", json_path);
+        fflush(stderr);
         return rc;
     }
 
@@ -87,6 +92,7 @@ static int test_event_db(const char *json_path, const char *db_path)
 
     if (match_result == KALATRACE_MATCH_ERROR) {
         fprintf(stderr, "Failed to evaluate rules for event: %s\n", json_path);
+        fflush(stderr);
         return match_result;
     }
 
@@ -98,12 +104,14 @@ static int test_event_db(const char *json_path, const char *db_path)
     rc = kalatrace_create_alert_from_event(&event, &alert);
     if (rc != 0) {
         fprintf(stderr, "Failed to create alert from event: %s\n", json_path);
+        fflush(stderr);
         return rc;
     }
 
     struct kalatrace_storage *storage = calloc(1, sizeof(struct kalatrace_storage));
     if (storage == NULL) {
         fprintf(stderr, "Failed to allocate memory for storage\n");
+        fflush(stderr);
         return -1;
     }
 
@@ -111,6 +119,7 @@ static int test_event_db(const char *json_path, const char *db_path)
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to initialize storage with database: %s\n", db_path);
         free(storage);
+        fflush(stderr);
         return rc;
     }
 
@@ -124,6 +133,7 @@ static int test_event_db(const char *json_path, const char *db_path)
             fprintf(stderr, "Failed to close storage\n");
         }
         free(storage);
+        fflush(stderr);
         return rc;
     }
 
@@ -131,6 +141,7 @@ static int test_event_db(const char *json_path, const char *db_path)
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to close storage\n");
         free(storage);
+        fflush(stderr);
         return rc;
     }
     free(storage);
@@ -145,12 +156,14 @@ static int list_alerts(char const *const db_path, size_t limit)
     struct kalatrace_storage *storage = calloc(1, sizeof(struct kalatrace_storage));
     if (storage == NULL) {
         fprintf(stderr, "Failed to allocate memory for storage\n");
+        fflush(stderr);
         return -1;
     }
 
     int rc = storage_open_read(storage, db_path);
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to open storage with database: %s\n", db_path);
+        fflush(stderr);
         free(storage);
         return rc;
     }
@@ -165,6 +178,7 @@ static int list_alerts(char const *const db_path, size_t limit)
             fprintf(stderr, "Failed to close storage\n");
         }
         free(storage);
+        fflush(stderr);
         return rc;
     }
 
@@ -206,6 +220,7 @@ int main(int argc, char *argv[])
     if (strcmp(argv[1], "test-event") == 0) {
         if (argc != 3) {
             fprintf(stderr, "usage: %s test-event <json_input_path>\n", argv[0]);
+            fflush(stderr);
             return -1;
         }
         return test_event(argv[2]);
@@ -213,6 +228,7 @@ int main(int argc, char *argv[])
     } else if (strcmp(argv[1], "test-event-db") == 0) {
         if (argc != 4) {
             fprintf(stderr, "usage: %s test-event-db <json_input_path> <db_path>\n", argv[0]);
+            fflush(stderr);
             return -1;
         }
         return test_event_db(argv[2], argv[3]);
@@ -220,6 +236,7 @@ int main(int argc, char *argv[])
     } else if (strcmp(argv[1], "list-alerts") == 0) {
         if (argc != 3 && argc != 4) {
             fprintf(stderr, "usage: %s list-alerts <db_path> [limit]\n", argv[0]);
+            fflush(stderr);
             return -1;
         }
 
@@ -232,6 +249,7 @@ int main(int argc, char *argv[])
             if (errno == ERANGE || *endptr != '\0' || limit <= 0 || limit > 1000) {
                 fprintf(stderr, "Invalid integer or limit value: %s\n", argv[3]);
                 fprintf(stderr, "Limit must be a positive integer between 1 and 1000.\n");
+                fflush(stderr);
                 return -1;
             }
         }
@@ -239,8 +257,8 @@ int main(int argc, char *argv[])
 
     } else {
         fprintf(stderr, "Unknown command: %s\n", argv[1]);
-        fflush(stderr);
         print_usage(argv[0]);
+        fflush(stderr);
         return -1;
     }
 
