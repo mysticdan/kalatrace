@@ -201,13 +201,28 @@ static int list_alerts(char const *const db_path, size_t limit)
         printf(GRAY "------------------------------------------------------" RESET "\n");
     }
 
-    free(alerts);
+    if (out_count != 0 && fflush(stdout) != 0) {
+        fprintf(stderr, "Failed to flush stdout\n");
+        int close_rc = storage_close(storage);
+        if (close_rc != SQLITE_OK) {
+            fprintf(stderr, "Failed to close storage\n");
+        }
+        fflush(stderr);
+        free(storage);
+        free(alerts);
+        return -1;
+    }
 
     rc = storage_close(storage);
     if (rc != SQLITE_OK) {
         fprintf(stderr, "Failed to close storage\n");
         fflush(stderr);
+        free(alerts);
+        free(storage);
+        return rc;
     }
+    
+    free(alerts);
     free(storage);
 
     return 0;

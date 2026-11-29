@@ -348,7 +348,7 @@ int storage_list_alerts(struct kalatrace_storage *storage, struct kalatrace_aler
     }
 
     size_t count = 0;
-    size_t capacity = 0;
+    size_t capacity = 1;
 
     while ((rc = sqlite3_step(stmt)) == SQLITE_ROW && count < max_alerts) {
         struct kalatrace_alert_result alert;
